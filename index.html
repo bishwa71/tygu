@@ -1,1 +1,78 @@
 <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Binary Processor Calculator</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#122238;--accent:#00e5a0;--blue:#398cff;--text:#eef5ff;--muted:#a8bad0}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#142a43,var(--bg) 55%);color:var(--text);font:15px/1.5 system-ui,Arial,sans-serif}
+header{padding:24px clamp(18px,4vw,48px);border-bottom:1px solid #29415c;background:#0b1728dd}header h1{margin:0;font-size:clamp(22px,4vw,32px)}header p{margin:6px 0 0;color:var(--muted)}
+main{max-width:1100px;margin:28px auto;padding:0 18px 50px}.card{background:linear-gradient(145deg,#142840,#0e1d30);border:1px solid #29445f;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 12px 35px #0003}
+.inputs{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;align-items:end}label{display:block;color:var(--muted);font-size:13px;margin-bottom:7px}
+input{width:100%;padding:13px 14px;border-radius:9px;border:1px solid #45617d;background:#071321;color:white;font:600 20px ui-monospace,monospace;letter-spacing:2px}
+button{border:0;border-radius:9px;padding:13px 18px;background:var(--blue);color:white;font-weight:700;cursor:pointer}button:hover{filter:brightness(1.12)}
+.error{color:#ff9b9b;min-height:22px;margin-top:10px}.result{display:grid;grid-template-columns:1fr 1fr;gap:12px}.metric{background:#091827;border:1px solid #29445f;border-radius:12px;padding:16px}.metric small{display:block;color:var(--muted)}.metric strong{display:block;font:700 clamp(23px,4vw,34px) ui-monospace,monospace;overflow-wrap:anywhere;color:var(--accent);margin-top:5px}
+.steps{display:grid;gap:10px}.step{background:#0a192a;border:1px solid #2b4967;border-left:4px solid var(--accent);border-radius:10px;padding:14px}.step h3{margin:0 0 8px;font-size:15px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}.bit{background:#1b3853;border-radius:8px;text-align:center;padding:10px;font:700 20px ui-monospace,monospace}.bit span{display:block;font:12px system-ui;color:var(--muted)}
+.truth{width:100%;border-collapse:collapse;margin-top:10px}.truth th,.truth td{padding:9px;text-align:center;border-bottom:1px solid #29445f}.truth th{color:var(--muted)}.note{color:var(--muted);font-size:13px}
+@media(max-width:700px){.inputs{grid-template-columns:1fr}.result{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>Binary Processor Calculator</h1><p>Explore binary addition one bit at a time, including XOR, AND and carry logic.</p></header>
+<main>
+<section class="card">
+<h2>1. Enter two binary numbers</h2>
+<div class="inputs">
+<div><label for="a">INPUT A (0s and 1s)</label><input id="a" value="0101" inputmode="numeric" maxlength="32"></div>
+<div><label for="b">INPUT B (0s and 1s)</label><input id="b" value="0011" inputmode="numeric" maxlength="32"></div>
+<button id="calculate">Calculate</button>
+</div>
+<div class="error" id="error" role="alert"></div>
+<p class="note">Enter up to 32 bits. Leading zeros are allowed. This is a logic-level educational simulation, not a transistor circuit simulator.</p>
+</section>
+<section class="card"><h2>2. Final result</h2><div class="result">
+<div class="metric"><small>Binary output</small><strong id="binary">1000</strong></div>
+<div class="metric"><small>Decimal output</small><strong id="decimal">8</strong></div>
+</div></section>
+<section class="card"><h2>3. Bit-by-bit calculation</h2><p class="note">The adder works from the rightmost bit to the left. Each stage uses XOR for the partial sum, then XOR with the incoming carry. Carry-out is (A AND B) OR (carry-in AND partial sum).</p><div class="steps" id="steps"></div></section>
+<section class="card"><h2>4. Logic gate reference</h2>
+<table class="truth"><thead><tr><th>A</th><th>B</th><th>AND</th><th>OR</th><th>XOR</th></tr></thead><tbody>
+<tr><td>0</td><td>0</td><td>0</td><td>0</td><td>0</td></tr><tr><td>0</td><td>1</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr><tr><td>1</td><td>1</td><td>1</td><td>1</td><td>0</td></tr>
+</tbody></table></section>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+function calculate(){
+ const rawA=byId('a').value.trim(), rawB=byId('b').value.trim();
+ byId('error').textContent='';
+ if(!/^[01]+$/.test(rawA)||!/^[01]+$/.test(rawB)){byId('error').textContent='Please enter binary digits only: 0 and 1.';return;}
+ if(rawA.length>32||rawB.length>32){byId('error').textContent='Please enter no more than 32 bits per input.';return;}
+ const width=Math.max(rawA.length,rawB.length), a=rawA.padStart(width,'0'), b=rawB.padStart(width,'0');
+ let carry=0, output=''; const rows=[];
+ for(let i=width-1;i>=0;i--){
+  const A=Number(a[i]), B=Number(b[i]), carryIn=carry;
+  const partial=A^B, sum=partial^carryIn, carryFromAB=A&B, carryFromCarry=carryIn&partial;
+  const carryOut=carryFromAB|carryFromCarry;
+  rows.unshift({position:i+1,A:A,B:B,carryIn:carryIn,partial:partial,sum:sum,carryFromAB:carryFromAB,carryFromCarry:carryFromCarry,carryOut:carryOut});
+  output=String(sum)+output; carry=carryOut;
+ }
+ if(carry) output='1'+output;
+ byId('binary').textContent=output;
+ byId('decimal').textContent=BigInt('0b'+output).toString(10);
+ byId('steps').innerHTML=rows.map(r=>
+  '<article class="step"><h3>Bit position '+r.position+' (working right to left)</h3>'+
+  '<div class="grid"><div class="bit">'+r.A+'<span>Input A</span></div><div class="bit">'+r.B+'<span>Input B</span></div><div class="bit">'+r.carryIn+'<span>Carry in</span></div><div class="bit">'+r.sum+'<span>Sum bit</span></div></div>'+
+  '<p><b>1.</b> Partial XOR: '+r.A+' XOR '+r.B+' = '+r.partial+'</p>'+
+  '<p><b>2.</b> Sum XOR: '+r.partial+' XOR '+r.carryIn+' = <b>'+r.sum+'</b></p>'+
+  '<p><b>3.</b> Carry from A AND B: '+r.A+' AND '+r.B+' = '+r.carryFromAB+'</p>'+
+  '<p><b>4.</b> Carry from carry-in AND partial XOR: '+r.carryIn+' AND '+r.partial+' = '+r.carryFromCarry+'</p>'+
+  '<p><b>5.</b> Carry out: '+r.carryFromAB+' OR '+r.carryFromCarry+' = <b>'+r.carryOut+'</b></p></article>'
+ ).join('')+(carry?'<article class="step"><b>Final carry:</b> 1 is added as the leftmost output bit.</article>':'');
+}
+byId('calculate').addEventListener('click',calculate);
+byId('a').addEventListener('keydown',e=>{if(e.key==='Enter')calculate();});
+byId('b').addEventListener('keydown',e=>{if(e.key==='Enter')calculate();});
+calculate();
+</script>
+</body></html>
